@@ -1,5 +1,11 @@
 const API_BASE = import.meta.env?.VITE_API_URL ?? 'http://localhost:8080'
 
+let unauthorizedListener = null
+
+export function setOnUnauthorized(listener) {
+  unauthorizedListener = listener
+}
+
 export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const headers = {}
   if (body !== undefined) {
@@ -22,6 +28,9 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
+    if (response.status === 401 && token && unauthorizedListener) {
+      unauthorizedListener()
+    }
     throw new Error(data.error || `Request failed (${response.status})`)
   }
   return data

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { setOnUnauthorized } from './api'
 import RegisterPage from './components/RegisterPage'
 import LoginPage from './components/LoginPage'
 import ChatDashboard from './components/ChatDashboard'
@@ -55,6 +56,17 @@ export default function App() {
     setAuthMode('login')
     setActiveView('chat')
   }
+
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      localStorage.removeItem(SESSION_STORAGE_KEY)
+      setSession(null)
+      setAuthMode('login')
+      setActiveView('chat')
+      setRegistrationNotice('Your session expired. Please sign in again.')
+    })
+    return () => setOnUnauthorized(null)
+  }, [])
 
   return (
     <div className="app-shell">
