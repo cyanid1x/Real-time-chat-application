@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -14,6 +16,8 @@ import (
 	"realtime-chat/backend/internal/chat"
 	"realtime-chat/backend/internal/config"
 	"realtime-chat/backend/internal/httpapi"
+	"realtime-chat/backend/internal/pubsub"
+	"realtime-chat/backend/internal/realtime"
 	"realtime-chat/backend/internal/store"
 )
 
@@ -61,17 +65,52 @@ func run(logger *slog.Logger) error {
 	pgStore := store.NewPostgresStore(db)
 	chatSvc := chat.NewService(pgStore)
 
+	var (
+		broker   pubsub.Broker
+		presence pubsub.PresenceTracker
+	)
+	if cfg.RedisURL != "" {
+		redisClient, redisErr := pubsub.OpenRedis(ctx, cfg.RedisURL)
+		if redisErr != nil {
+			return redisErr
+		}
+		defer func() {
+			if closeErr := redisClient.Close(); closeErr != nil {
+				logger.Error("failed closing redis client", "err", closeErr)
+			}
+		}()
+		broker = pubsub.NewRedisBroker(redisClient, pubsub.DefaultChannel, logger)
+		presence = pubsub.NewRedisPresence(redisClient, pubsub.DefaultPresenceTTL)
+		logger.Info("connected to Redis pub/sub and expiring-key presence",
+			"instance_id", cfg.InstanceID,
+		)
+	} else {
+		broker = pubsub.NewMemoryBroker()
+		presence = pubsub.NewMemoryPresence(pubsub.DefaultPresenceTTL)
+		logger.Info("REDIS_URL not set; using in-memory pub/sub and presence")
+	}
+
+	hub := realtime.NewHubWithOptions(logger, realtime.HubOptions{
+		InstanceID: cfg.InstanceID,
+		Broker:     broker,
+		Presence:   presence,
+	})
+
 	handler := httpapi.NewHandler(httpapi.Options{
 		Logger:        logger,
 		DB:            db,
 		Chat:          chatSvc,
 		Tokens:        tokens,
+		Hub:           hub,
 		AllowedOrigin: cfg.AllowedOrigin,
+		InstanceID:    cfg.InstanceID,
+		StaticDir:     cfg.StaticDir,
 	})
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
+		BaseContext:       func(_ net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -94,16 +133,39 @@ func run(logger *slog.Logger) error {
 
 	select {
 	case serveErr := <-errCh:
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = hub.Shutdown(shutdownCtx)
 		return serveErr
 	case <-ctx.Done():
-		logger.Info("shutdown signal received; draining active connections")
+		logger.Info("shutdown signal received; closing WebSockets and draining HTTP connections")
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return err
+	// Run srv.Shutdown and hub.Shutdown concurrently: srv.Shutdown closes the
+	// TCP listener immediately so no new /ws upgrades start, while hub.Shutdown
+	// actively closes open hijacked WebSockets (which srv.Shutdown leaves open).
+	var (
+		wg      sync.WaitGroup
+		httpErr error
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if wsErr := hub.Shutdown(shutdownCtx); wsErr != nil {
+			logger.Error("websocket hub shutdown error", "err", wsErr)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		httpErr = srv.Shutdown(shutdownCtx)
+	}()
+	wg.Wait()
+
+	if httpErr != nil {
+		return httpErr
 	}
 	logger.Info("HTTP server shut down cleanly")
 	return <-errCh

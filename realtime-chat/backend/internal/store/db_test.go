@@ -32,7 +32,6 @@ func TestOpenAndMigrateTestDB(t *testing.T) {
 		t.Fatalf("expected database chat_test, got %q", currentDB)
 	}
 
-	// Confirm goose created all expected application tables + goose_db_version.
 	for _, tbl := range []string{"goose_db_version", "users", "conversations", "conversation_members", "messages"} {
 		var exists bool
 		if err := db.QueryRowContext(
@@ -47,6 +46,28 @@ func TestOpenAndMigrateTestDB(t *testing.T) {
 		}
 		if !exists {
 			t.Fatalf("expected table %q to exist in chat_test after goose migration", tbl)
+		}
+	}
+
+	// Confirm 00002_reliability.sql columns exist
+	expectedCols := [][2]string{
+		{"conversations", "last_seq"},
+		{"messages", "seq"},
+		{"messages", "client_msg_id"},
+		{"conversation_members", "last_delivered_seq"},
+		{"conversation_members", "last_read_seq"},
+	}
+	for _, tc := range expectedCols {
+		var colExists bool
+		if err := db.QueryRowContext(
+			ctx,
+			`SELECT EXISTS (
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2
+			)`,
+			tc[0], tc[1],
+		).Scan(&colExists); err != nil || !colExists {
+			t.Fatalf("expected column %s.%s from 00002_reliability.sql (exists=%v, err=%v)", tc[0], tc[1], colExists, err)
 		}
 	}
 }

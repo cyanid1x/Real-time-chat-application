@@ -17,6 +17,7 @@ import (
 	"realtime-chat/backend/internal/auth"
 	"realtime-chat/backend/internal/chat"
 	"realtime-chat/backend/internal/config"
+	"realtime-chat/backend/internal/realtime"
 	"realtime-chat/backend/internal/store"
 )
 
@@ -26,6 +27,12 @@ const (
 )
 
 func setupTestAPI(t *testing.T) (*sql.DB, http.Handler, string) {
+	t.Helper()
+	db, handler, _, prefix := setupTestAPIWithHub(t)
+	return db, handler, prefix
+}
+
+func setupTestAPIWithHub(t *testing.T) (*sql.DB, http.Handler, *realtime.Hub, string) {
 	t.Helper()
 
 	dsn, err := config.TestDatabaseURL()
@@ -58,22 +65,27 @@ func setupTestAPI(t *testing.T) (*sql.DB, http.Handler, string) {
 	pgStore := store.NewPostgresStore(db)
 	chatSvc := chat.NewService(pgStore)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	hub := realtime.NewHub(logger)
 
 	handler := NewHandler(Options{
 		Logger:        logger,
 		DB:            db,
 		Chat:          chatSvc,
 		Tokens:        tokens,
+		Hub:           hub,
 		AllowedOrigin: testAllowedOrigin,
 	})
 
 	prefix := fmt.Sprintf("t_%d_", time.Now().UnixNano()%100000000)
 	t.Cleanup(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = hub.Shutdown(shutdownCtx)
 		cleanupPrefix(t, db, prefix)
 		_ = db.Close()
 	})
 
-	return db, handler, prefix
+	return db, handler, hub, prefix
 }
 
 func cleanupPrefix(t *testing.T, db *sql.DB, prefix string) {

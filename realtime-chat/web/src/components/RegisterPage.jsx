@@ -134,7 +134,11 @@ export default function RegisterPage({ onRegistered, onSwitchToLogin }) {
               maxLength={50}
               required
               aria-invalid={Boolean(touched.username && fieldErrors.username)}
-              aria-describedby="register-username-hint register-username-error"
+              aria-describedby={
+                touched.username && fieldErrors.username
+                  ? 'register-username-hint register-username-error'
+                  : 'register-username-hint'
+              }
             />
             <span id="register-username-hint" className="field-hint">
               3–50 characters, no spaces.
@@ -178,7 +182,11 @@ export default function RegisterPage({ onRegistered, onSwitchToLogin }) {
               maxLength={128}
               required
               aria-invalid={Boolean(touched.password && fieldErrors.password)}
-              aria-describedby="register-password-hint register-password-error"
+              aria-describedby={
+                touched.password && fieldErrors.password
+                  ? 'register-password-hint register-password-error'
+                  : 'register-password-hint'
+              }
             />
             <span id="register-password-hint" className="field-hint">
               At least 6 characters.

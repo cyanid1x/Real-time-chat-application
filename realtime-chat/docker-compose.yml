@@ -18,5 +18,65 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: realtime-chat-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server1:
+    build:
+      context: ./backend
+    container_name: realtime-chat-server1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      INSTANCE_ID: server-1
+      PORT: "8080"
+      DATABASE_URL: postgres://postgres:postgres_dev_password@postgres:5432/chat_db?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:8080}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-cluster-random-secret-key-at-least-32-bytes!}
+
+  server2:
+    build:
+      context: ./backend
+    container_name: realtime-chat-server2
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      INSTANCE_ID: server-2
+      PORT: "8080"
+      DATABASE_URL: postgres://postgres:postgres_dev_password@postgres:5432/chat_db?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:8080}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-cluster-random-secret-key-at-least-32-bytes!}
+
+  lb:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    container_name: realtime-chat-lb
+    restart: unless-stopped
+    depends_on:
+      - server1
+      - server2
+    ports:
+      - "8080:8080"
+
 volumes:
   postgres_data:

@@ -1,0 +1,39 @@
+# Render.com Blueprint for 1-click public HTTPS deployment with Hosted PostgreSQL & Redis.
+# Connect https://github.com/cyanid1x/Real-time-chat-application in Render -> Blueprints.
+databases:
+  - name: realtime-chat-db
+    databaseName: chat_db
+    plan: free
+
+services:
+  - type: keyvalue
+    name: realtime-chat-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+  - type: web
+    name: realtime-chat
+    runtime: docker
+    plan: free
+    dockerfilePath: ./realtime-chat/Dockerfile
+    dockerContext: ./realtime-chat
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: STATIC_DIR
+        value: /srv/web
+      - key: INSTANCE_ID
+        value: prod-1
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: realtime-chat-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: realtime-chat-redis
+          property: connectionString

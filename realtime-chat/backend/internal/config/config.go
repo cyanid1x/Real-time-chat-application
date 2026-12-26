@@ -32,6 +32,9 @@ type Config struct {
 	AuthSecret    string
 	Port          string
 	AllowedOrigin string
+	RedisURL      string
+	InstanceID    string
+	StaticDir     string
 }
 
 // LoadDotEnv loads KEY=VALUE pairs from the first readable .env file(s)
@@ -85,6 +88,9 @@ func loadSingleDotEnv(path string) {
 		if key != "" && os.Getenv(key) == "" {
 			_ = os.Setenv(key, val)
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		return
 	}
 }
 
@@ -151,6 +157,19 @@ func FromLookup(getenv func(string) string) (Config, error) {
 
 	rawOrigin := strings.TrimSpace(getenv("ALLOWED_ORIGIN"))
 	if rawOrigin == "" {
+		rawOrigin = strings.TrimSpace(getenv("RENDER_EXTERNAL_URL"))
+	}
+	if rawOrigin == "" {
+		if rwDomain := strings.TrimSpace(getenv("RAILWAY_PUBLIC_DOMAIN")); rwDomain != "" {
+			rawOrigin = "https://" + rwDomain
+		}
+	}
+	if rawOrigin == "" {
+		if flyApp := strings.TrimSpace(getenv("FLY_APP_NAME")); flyApp != "" {
+			rawOrigin = "https://" + flyApp + ".fly.dev"
+		}
+	}
+	if rawOrigin == "" {
 		rawOrigin = DefaultAllowedOrigin
 	}
 	allowedOrigin, err := ValidateAllowedOrigin(rawOrigin)
@@ -158,11 +177,25 @@ func FromLookup(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
+	redisURL := strings.TrimSpace(getenv("REDIS_URL"))
+	if redisURL != "" {
+		parsedRedis, parseErr := url.Parse(redisURL)
+		if parseErr != nil || (parsedRedis.Scheme != "redis" && parsedRedis.Scheme != "rediss") || parsedRedis.Host == "" {
+			return Config{}, fmt.Errorf("REDIS_URL %q must be a valid redis:// or rediss:// URL", redisURL)
+		}
+	}
+
+	instanceID := strings.TrimSpace(getenv("INSTANCE_ID"))
+	staticDir := strings.TrimSpace(getenv("STATIC_DIR"))
+
 	return Config{
 		DatabaseURL:   dsn,
 		AuthSecret:    secret,
 		Port:          port,
 		AllowedOrigin: allowedOrigin,
+		RedisURL:      redisURL,
+		InstanceID:    instanceID,
+		StaticDir:     staticDir,
 	}, nil
 }
 

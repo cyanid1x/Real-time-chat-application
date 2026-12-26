@@ -1,26 +1,31 @@
 # Real-Time Chat Application
 
-See [`realtime-chat/README.md`](./realtime-chat/README.md) for full fresh-clone setup instructions, architecture details, environment configuration, and `goose` migrations.
+Full-stack real-time chat platform built with **Go 1.26**, **PostgreSQL**, **Redis**, **WebSockets** (`coder/websocket`), and **React 19** — featuring `goose` SQL migrations, post-commit `client_msg_id` acknowledgments, exponential-backoff reconnect with `after_seq` catch-up, cursor pagination, group chats with per-reader receipts, cross-server Redis Pub/Sub, expiring-key online presence, typing indicators, `/metrics` observability, and full Docker Compose + HTTPS packaging.
 
-## Quickstart (Fresh Clone)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/cyanid1x/Real-time-chat-application)
+
+See **[`realtime-chat/README.md`](./realtime-chat/README.md)** for full architecture, Docker Compose & Hosted PostgreSQL + HTTPS deployment instructions, `/metrics` observability details, and load-test methodology.
+
+## Measured Load-Test Highlights (2 Load-Balanced Go Servers + Redis + PostgreSQL)
+
+| Workload | Concurrent WS Users | Throughput | End-to-End Cross-Server Delivery (`p50` / `p95` / `p99`) | Errors |
+| :--- | :--- | :--- | :--- | :--- |
+| **Sustained Interactive (`100ms` pace)** | **100** (`50` / server) | **996.3 msgs/sec** (`1,992.6` WS deliveries/sec) | **1.54 ms** / **2.65 ms** / **5.31 ms** | **0** |
+| **Unthrottled Saturation Burst** | **100** (`50` / server) | **1,781.6 msgs/sec** (`3,563.2` WS deliveries/sec) | Server `p50`: **13.8–14.1 ms** | **0** |
+| **10,000-Message Chat Open (`limit=50`)** | — | — | **3.59 ms** avg (vs **1.98 ms** for 10-msg chat) | **0** |
+
+## Quickstart (Docker Compose — Full Stack on `http://localhost:8080`)
 
 ```bash
-# 1. Start PostgreSQL (creates chat_db and chat_test)
 cd realtime-chat
-docker compose up -d
+docker compose up --build -d
+```
 
-# 2. Configure backend environment & set a real 32+ char AUTH_SECRET in backend/.env
-cd backend
-cp .env.example .env
-# Edit .env and replace AUTH_SECRET with output of: openssl rand -hex 32
+## Production Deploy (Hosted PostgreSQL + Automatic Let's Encrypt HTTPS)
 
-# 3. Verify & start Go backend (auto-applies goose migrations on empty chat_db)
-go vet ./...
-go test -race ./...
-go run ./cmd/server
-
-# 4. In another terminal, start the React app on http://localhost:5173
-cd realtime-chat/web
-npm install
-npm run dev
+```bash
+cd realtime-chat
+cp .env.prod.example .env.prod
+# Set DOMAIN, hosted PostgreSQL DATABASE_URL (?sslmode=require), and AUTH_SECRET
+docker compose --env-file .env.prod -f docker-compose.prod.yml up --build -d
 ```

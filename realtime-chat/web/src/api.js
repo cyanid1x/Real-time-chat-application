@@ -1,9 +1,24 @@
-const API_BASE = import.meta.env?.VITE_API_URL ?? 'http://localhost:8080'
+function resolveDefaultApiBase() {
+  const envUrl = import.meta.env?.VITE_API_URL
+  if (typeof envUrl === 'string' && envUrl.trim() !== '') {
+    return envUrl.trim().replace(/\/+$/, '')
+  }
+  if (import.meta.env?.PROD && typeof globalThis.location?.origin === 'string') {
+    return globalThis.location.origin
+  }
+  return 'http://localhost:8080'
+}
+
+export const API_BASE = resolveDefaultApiBase()
 
 let unauthorizedListener = null
 
 export function setOnUnauthorized(listener) {
   unauthorizedListener = listener
+}
+
+export function notifyUnauthorized() {
+  unauthorizedListener?.()
 }
 
 export async function apiRequest(path, { method = 'GET', body, token } = {}) {
@@ -83,14 +98,79 @@ export function openOrCreateConversation(token, targetUserId) {
   })
 }
 
-export function fetchConversationMessages(token, conversationId) {
-  return apiRequest(`/conversations/${conversationId}/messages`, { token })
+export function openConversationById(token, conversationId) {
+  return apiRequest(`/conversations/${conversationId}`, { token })
 }
 
-export function sendConversationMessage(token, conversationId, content) {
+export function createGroupConversation(token, { name, memberIds }) {
+  return apiRequest('/conversations', {
+    method: 'POST',
+    token,
+    body: {
+      is_group: true,
+      name,
+      member_ids: memberIds,
+    },
+  })
+}
+
+export function addGroupMember(token, conversationId, { userId, username }) {
+  return apiRequest(`/conversations/${conversationId}/members`, {
+    method: 'POST',
+    token,
+    body: {
+      ...(userId ? { user_id: userId } : {}),
+      ...(username ? { username } : {}),
+    },
+  })
+}
+
+export function removeGroupMember(token, conversationId, memberUserId) {
+  return apiRequest(`/conversations/${conversationId}/members/${memberUserId}`, {
+    method: 'DELETE',
+    token,
+  })
+}
+
+export function markConversationReceipts(token, conversationId, { deliveredSeq = 0, readSeq = 0 }) {
+  return apiRequest(`/conversations/${conversationId}/receipts`, {
+    method: 'POST',
+    token,
+    body: {
+      delivered_seq: deliveredSeq,
+      read_seq: readSeq,
+    },
+  })
+}
+
+export function fetchConversationMessages(
+  token,
+  conversationId,
+  { before, after, afterSeq, limit } = {}
+) {
+  const params = new URLSearchParams()
+  if (before !== undefined && before !== null) {
+    params.set('before', String(before))
+  }
+  const effectiveAfter = after ?? afterSeq
+  if (effectiveAfter !== undefined && effectiveAfter !== null) {
+    params.set('after', String(effectiveAfter))
+  }
+  if (limit !== undefined && limit !== null) {
+    params.set('limit', String(limit))
+  }
+  const qs = params.toString()
+  const suffix = qs ? `?${qs}` : ''
+  return apiRequest(`/conversations/${conversationId}/messages${suffix}`, { token })
+}
+
+export function sendConversationMessage(token, conversationId, content, clientMsgId) {
   return apiRequest(`/conversations/${conversationId}/messages`, {
     method: 'POST',
     token,
-    body: { content },
+    body: {
+      content,
+      ...(clientMsgId ? { client_msg_id: clientMsgId } : {}),
+    },
   })
 }

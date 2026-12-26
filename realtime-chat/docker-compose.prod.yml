@@ -1,0 +1,86 @@
+# Production Docker Compose stack:
+# - Uses an external hosted PostgreSQL (Neon, Supabase, RDS, Render Postgres) with TLS (sslmode=require)
+# - Runs Redis + two stateless Go servers (server1 & server2) + Nginx SPA/API load balancer
+# - Terminates HTTPS (ports 80/443) automatically via Caddy (Let's Encrypt / ZeroSSL)
+#
+# Run with:
+#   cp .env.prod.example .env.prod
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up --build -d
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: realtime-chat-redis-prod
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_prod_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server1:
+    build:
+      context: ./backend
+    container_name: realtime-chat-server1-prod
+    restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      INSTANCE_ID: server-1
+      PORT: "8080"
+      DATABASE_URL: ${DATABASE_URL:?Set hosted PostgreSQL DATABASE_URL in .env.prod}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      ALLOWED_ORIGIN: https://${DOMAIN:?Set public DOMAIN in .env.prod}
+      AUTH_SECRET: ${AUTH_SECRET:?Set 32+ char AUTH_SECRET in .env.prod}
+
+  server2:
+    build:
+      context: ./backend
+    container_name: realtime-chat-server2-prod
+    restart: always
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      INSTANCE_ID: server-2
+      PORT: "8080"
+      DATABASE_URL: ${DATABASE_URL:?Set hosted PostgreSQL DATABASE_URL in .env.prod}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      ALLOWED_ORIGIN: https://${DOMAIN:?Set public DOMAIN in .env.prod}
+      AUTH_SECRET: ${AUTH_SECRET:?Set 32+ char AUTH_SECRET in .env.prod}
+
+  lb:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    container_name: realtime-chat-lb-prod
+    restart: always
+    depends_on:
+      - server1
+      - server2
+
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: realtime-chat-caddy
+    restart: always
+    depends_on:
+      - lb
+    environment:
+      DOMAIN: ${DOMAIN:?Set public DOMAIN in .env.prod}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  redis_prod_data:
+  caddy_data:
+  caddy_config:

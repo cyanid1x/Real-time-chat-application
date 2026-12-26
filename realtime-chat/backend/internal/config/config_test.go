@@ -86,4 +86,43 @@ func TestFromLookupValidatesSettings(t *testing.T) {
 			t.Fatalf("unexpected defaults: %+v", cfg)
 		}
 	})
+
+	t.Run("validates optional REDIS_URL and INSTANCE_ID", func(t *testing.T) {
+		_, err := FromLookup(func(k string) string {
+			switch k {
+			case "DATABASE_URL":
+				return validDSN
+			case "AUTH_SECRET":
+				return validSecret
+			case "REDIS_URL":
+				return "http://not-redis:6379"
+			default:
+				return ""
+			}
+		})
+		if err == nil {
+			t.Fatal("expected error for invalid REDIS_URL scheme")
+		}
+
+		cfg, err := FromLookup(func(k string) string {
+			switch k {
+			case "DATABASE_URL":
+				return validDSN
+			case "AUTH_SECRET":
+				return validSecret
+			case "REDIS_URL":
+				return "redis://localhost:6379/0"
+			case "INSTANCE_ID":
+				return "server-1"
+			default:
+				return ""
+			}
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.RedisURL != "redis://localhost:6379/0" || cfg.InstanceID != "server-1" {
+			t.Fatalf("unexpected redis/instance settings: %+v", cfg)
+		}
+	})
 }
