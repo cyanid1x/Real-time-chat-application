@@ -2,9 +2,9 @@
 
 Production-grade real-time chat system built with **Go 1.26**, **PostgreSQL** (`pgx/v5` + `goose` migrations), **Redis** (cross-server Pub/Sub + atomic Lua expiring-key online presence), **WebSockets** (`coder/websocket`), and **React 19** (Vite).
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/cyanid1x/Real-time-chat-application)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new)
 
-> **Live Demo Link:** *(Deploy via the Render Blueprint button above or `docker-compose.prod.yml` + Caddy HTTPS below, then paste your public `https://...` URL here so recruiters can open and try it immediately.)*
+> **Live Demo Link:** *(Deploy on Railway via the steps below or `docker-compose.prod.yml` + Caddy HTTPS, then paste your public `https://<your-app>.up.railway.app` URL here so recruiters can open and try it immediately.)*
 
 ---
 
@@ -153,12 +153,16 @@ Open **`http://localhost:8080`** in two browser windows to register two users an
    - `server1` and `server2` connect to your hosted PostgreSQL over TLS (`sslmode=require`), acquire the PostgreSQL advisory lock, and apply `goose` migrations automatically on first boot.
    - **Caddy** automatically provisions and renews a **Let's Encrypt HTTPS** certificate for `https://chat.yourdomain.com`, enables `wss://` WebSockets, and proxies through the Nginx load balancer across `server1` and `server2`.
 
-### Path B — 1-Click Cloud HTTPS Deploy (Render Blueprint + Hosted Postgres & Redis)
+### Path B — Cloud HTTPS Deploy on Railway (Managed PostgreSQL + Optional Redis)
 
 1. Push this repository to GitHub (`main`).
-2. Open [Render Blueprints](https://dashboard.render.com/blueprints) and connect `https://github.com/cyanid1x/Real-time-chat-application` (uses root [`render.yaml`](../render.yaml) and [`realtime-chat/Dockerfile`](./Dockerfile)).
-3. Render automatically provisions a managed **PostgreSQL** database, managed **Redis**, a generated 32+ byte `AUTH_SECRET`, and a public **`https://<your-app>.onrender.com`** link with automatic TLS and `wss://` WebSocket support (`ALLOWED_ORIGIN` auto-locks to `RENDER_EXTERNAL_URL`).
-   *(You can also paste an external Neon/Supabase `DATABASE_URL` with `sslmode=require` into the service's `DATABASE_URL` env var.)*
+2. Open **[Railway](https://railway.com/new)** → **Deploy from GitHub repo** and select `cyanid1x/Real-time-chat-application` (auto-detected via root [`Dockerfile`](../Dockerfile) and [`railway.json`](../railway.json)).
+3. In the Railway project canvas, click **+ New → Database → Add PostgreSQL** (and optionally **Add Redis** for multi-replica Pub/Sub; single-instance deploys fall back to in-memory Pub/Sub automatically when `REDIS_URL` is omitted).
+4. On your app service's **Variables** tab, configure:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` *(or an external Neon/Supabase `postgres://...?sslmode=require` URL)*
+   - `AUTH_SECRET` = `<output of: openssl rand -hex 32>` *(must be 32+ characters)*
+   - `REDIS_URL` = `${{Redis.REDIS_URL}}` *(optional)*
+5. Under **Settings → Networking**, click **Generate Domain** to get a public **`https://<your-app>.up.railway.app`** URL with automatic TLS and `wss://` WebSocket support (`ALLOWED_ORIGIN` auto-locks to `https://${RAILWAY_PUBLIC_DOMAIN}`).
 
 ---
 
