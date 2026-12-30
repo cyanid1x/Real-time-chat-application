@@ -1,10 +1,10 @@
 # Real-Time Chat Application
 
-Full-stack real-time chat platform built with **Go 1.26**, **PostgreSQL**, **Redis**, **WebSockets** (`coder/websocket`), and **React 19** — featuring `goose` SQL migrations, post-commit `client_msg_id` acknowledgments, exponential-backoff reconnect with `after_seq` catch-up, cursor pagination, group chats with per-reader receipts, cross-server Redis Pub/Sub, expiring-key online presence, typing indicators, `/metrics` observability, and full Docker Compose + Railway HTTPS packaging.
+Full-stack real-time chat platform built with **Go 1.26**, **PostgreSQL**, **Redis**, **WebSockets** (`coder/websocket`), and **React 19** — featuring `goose` SQL migrations, post-commit `client_msg_id` acknowledgments, exponential-backoff reconnect with `after_seq` catch-up, cursor pagination, group chats with per-reader receipts, cross-server Redis Pub/Sub, expiring-key online presence, typing indicators, `/metrics` observability, and full Docker Compose + Render HTTPS packaging.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/cyanid1x/Real-time-chat-application)
 
-See **[`realtime-chat/README.md`](./realtime-chat/README.md)** for full architecture, Railway & Docker Compose + Hosted PostgreSQL HTTPS deployment instructions, `/metrics` observability details, and load-test methodology.
+See **[`realtime-chat/README.md`](./realtime-chat/README.md)** for full architecture, Render & Docker Compose + Hosted PostgreSQL HTTPS deployment instructions, `/metrics` observability details, and load-test methodology.
 
 ## Measured Load-Test Highlights (2 Load-Balanced Go Servers + Redis + PostgreSQL)
 
@@ -21,15 +21,10 @@ cd realtime-chat
 docker compose up --build -d
 ```
 
-## Deploy on Railway (Managed PostgreSQL + Automatic HTTPS & WebSockets)
+## Deploy on Render (1-Click Managed PostgreSQL + Automatic HTTPS & WebSockets)
 
-1. Go to **[Railway](https://railway.com/new)** → **Deploy from GitHub repo** → select `cyanid1x/Real-time-chat-application` (uses root [`Dockerfile`](./Dockerfile) and [`railway.json`](./railway.json) automatically).
-2. In the same Railway project, click **+ New → Database → Add PostgreSQL** (and optionally **Add Redis**).
-3. On your app service's **Variables** tab, add:
-   - `DATABASE_URL` → `${{Postgres.DATABASE_URL}}`
-   - `AUTH_SECRET` → any random 32+ character secret (e.g. `openssl rand -hex 32`)
-   - *(Optional)* `REDIS_URL` → `${{Redis.REDIS_URL}}`
-4. Open **Settings → Networking → Generate Domain** to get your public `https://<your-app>.up.railway.app` URL (`RAILWAY_PUBLIC_DOMAIN` is detected automatically for CORS & `wss://` WebSockets).
+1. Click **[Deploy to Render](https://render.com/deploy?repo=https://github.com/cyanid1x/Real-time-chat-application)** (or open [Render Blueprints](https://dashboard.render.com/blueprints) and connect `cyanid1x/Real-time-chat-application`).
+2. Render reads [`render.yaml`](./render.yaml) and [`Dockerfile`](./Dockerfile) to automatically provision a free **PostgreSQL** database, generate a 32+ byte `AUTH_SECRET`, and deploy your public `https://<your-app>.onrender.com` URL (`RENDER_EXTERNAL_URL` is detected automatically for CORS & `wss://` WebSockets).
 
 ## Production Deploy on VPS (Hosted PostgreSQL + Automatic Let's Encrypt HTTPS)
 

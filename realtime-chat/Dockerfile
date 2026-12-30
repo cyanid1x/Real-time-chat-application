@@ -1,6 +1,6 @@
 # Full-stack single-image Dockerfile (React 19 static build + Go 1.26 backend)
-# Ideal for HTTPS PaaS deployments (Railway, Fly.io, Koyeb) backed
-# by hosted PostgreSQL (Railway Postgres / Neon / Supabase) and optional Redis.
+# Ideal for 1-click HTTPS PaaS deployments (Render, Fly.io, Koyeb) backed
+# by hosted PostgreSQL (Render Postgres / Neon / Supabase) and optional Redis.
 FROM node:22-alpine AS web-build
 WORKDIR /web
 

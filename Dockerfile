@@ -1,5 +1,5 @@
 # Root full-stack single-image Dockerfile (React 19 static build + Go 1.26 backend)
-# Auto-detected by Railway (and other container hosts) from the repository root.
+# Used by Render (render.yaml) and other container hosts from the repository root.
 FROM node:22-alpine AS web-build
 WORKDIR /web
 
