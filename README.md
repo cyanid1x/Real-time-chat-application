@@ -2,6 +2,8 @@
 
 Full-stack real-time chat platform built with **Go 1.26**, **PostgreSQL**, **Redis**, **WebSockets** (`coder/websocket`), and **React 19** — featuring `goose` SQL migrations, post-commit `client_msg_id` acknowledgments, exponential-backoff reconnect with `after_seq` catch-up, cursor pagination, group chats with per-reader receipts, cross-server Redis Pub/Sub, expiring-key online presence, typing indicators, `/metrics` observability, and full Docker Compose + Render HTTPS packaging.
 
+> **Live Demo:** **[https://realtime-chat-r17w.onrender.com/](https://realtime-chat-r17w.onrender.com/)**
+
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/cyanid1x/Real-time-chat-application)
 
 See **[`realtime-chat/README.md`](./realtime-chat/README.md)** for full architecture, Render & Docker Compose + Hosted PostgreSQL HTTPS deployment instructions, `/metrics` observability details, and load-test methodology.

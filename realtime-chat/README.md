@@ -4,7 +4,7 @@ Production-grade real-time chat system built with **Go 1.26**, **PostgreSQL** (`
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/cyanid1x/Real-time-chat-application)
 
-> **Live Demo Link:** *(Deploy via the Render Blueprint button above or `docker-compose.prod.yml` + Caddy HTTPS below, then paste your public `https://<your-app>.onrender.com` URL here so recruiters can open and try it immediately.)*
+> **Live Demo:** **[https://realtime-chat-r17w.onrender.com/](https://realtime-chat-r17w.onrender.com/)** *(Health check: [`/health`](https://realtime-chat-r17w.onrender.com/health))*
 
 ---
 
